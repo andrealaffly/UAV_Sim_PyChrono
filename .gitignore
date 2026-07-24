@@ -26,3 +26,7 @@ assets/.DS_Store
 
 ./load_pid_gains.py
 ./experiments.py
+logs/
+__pycache__/
+*.pyc
+simulation_logs/

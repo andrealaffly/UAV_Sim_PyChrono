@@ -36,10 +36,10 @@ class GAConfig:
     controller_type: str = "PID"  # 'PID', 'MRAC'
     algorithm: str = "PYMOO"  # 'DEAP' or 'PYMOO'
 
-    population_size: int = 3
-    num_generations: int = 2
+    population_size: int = 12
+    num_generations: int = 6
     crossover_rate: float = 0.6
-    mutation_rate: float = 0.05
+    mutation_rate: float = 0.15
 
     selection_method: str = "tournament"
     tournament_size: int = 5

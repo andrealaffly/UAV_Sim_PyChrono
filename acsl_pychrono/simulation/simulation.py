@@ -330,7 +330,7 @@ class Simulation:
   def addTwoSteelBallsPayload(self):
     if (self.mission_config.add_payload_flag and self.mission_config.payload_type == "two_steel_balls"):
       contact_material_ball = chrono.ChContactMaterialNSC()
-      ball_radius = 0.0254 # 0.0254 - 0.01905 - 0.015875
+      ball_radius = 0.0254/1.15 # 0.0254 - 0.01905 - 0.015875
       # my_ball_density = 7850
       my_ball_density = getattr(self.wrapper_params, "my_ball_density", 7850)
       self.m_ball1 = chrono.ChBodyEasySphere(

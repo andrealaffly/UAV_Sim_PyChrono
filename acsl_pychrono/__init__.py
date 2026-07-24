@@ -10,6 +10,7 @@ __description__ = "This repository presents a high-fidelity simulation environme
                   " provided. A wrapper allows performing a user-defined number of tests automatically."
 
 import argparse
+import os
 from .config import config as Cfg
 
 def str2bool(v):
@@ -176,6 +177,9 @@ def update_cfg_from_cli_args(sim_cfg: Cfg.SimulationConfig, cli_args):
     
   if cli_args.controller:
     sim_cfg.mission_config.controller_type = cli_args.controller
+  elif os.environ.get('CONTROLLER_TYPE'):
+    # Inherit the controller type selected for the flightstack (see CONTROLLER_TYPE in docker-compose.yml)
+    sim_cfg.mission_config.controller_type = os.environ['CONTROLLER_TYPE']
     
   # Payload options
   if cli_args.add_payload:

@@ -10,7 +10,7 @@ class Visualization:
   def setup(self):
     if not self.sim.mission_config.visualization_flag:
       return # Exit early if visualization is disabled
-    
+
     # Create the Irrlicht visualization
     vis = irr.ChVisualSystemIrrlicht()
     vis.AttachSystem(self.sim.m_sys)
@@ -31,17 +31,17 @@ class Visualization:
       5,                          # radius (power), (12)
       1,8,                        # near, far planes, (1,11)
       55                          # angle of FOV (55)
-    )                
+    )
     vis.BindAll()
     self.sim.vis = vis
 
   def update(self) -> bool:
     if not self.sim.mission_config.visualization_flag or self.sim.vis is None:
       return True # Continue simulation even if visualization is off
-    
+
     if not self.sim.vis.Run():
       return False # Signal to stop simulation loop
-    
+
     self.sim.vis.BeginScene()
 
     # Camera switching logic
@@ -71,7 +71,7 @@ class Visualization:
     irr.drawCoordsys(self.sim.vis, self.sim.global_coord, 1.0)                  # Global frame
     self.sim.vis.EndScene()
     return True # Continue simulation
-  
+
   def _update_camera_default(self):
     uav_pos = self.sim.m_frame.GetPos()
     camera_position = chrono.ChVector3d(uav_pos.x, 0, uav_pos.z) + chrono.ChVector3d(-1.5, 2, 1.5)
