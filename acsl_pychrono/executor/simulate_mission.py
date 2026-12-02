@@ -10,7 +10,8 @@ from acsl_pychrono.ga_tuner.integration.controller_factory import instantiateCon
 
 
 # - Isolate SIL Modifications ----------------------------------------
-import rclpy
+# rclpy is imported lazily inside simulateMission() so the simulator still runs
+# without ROS2 installed when UAV_SIL_MODE is not set.
 import os
 # - Isolate SIL Modifications ----------------------------------------
 
@@ -62,6 +63,7 @@ def simulateMission(sim: Simulation, git_info: dict | None = None):
   is_sil_mode = os.environ.get('UAV_SIL_MODE', '').lower() == 'true'
   
   if is_sil_mode:
+    import rclpy
     from acsl_pychrono.control.flighstack_client import FlightStackServiceBridge
     if not rclpy.ok():
       rclpy.init()
