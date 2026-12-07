@@ -1,6 +1,12 @@
+import json
 import warnings
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any
+
+# In SIL mode, this file is bind-mounted read-only from the flightstack container's
+# own config so the simulator flies the same trajectory the C++ controller is tracking.
+FLIGHTSTACK_CONFIG_PATH = Path("/ros2_ws/src/flightstack/params/config/config.json")
 
 
 @dataclass
@@ -130,4 +136,25 @@ class SimulationConfig:
   vehicle_config: VehicleConfig = field(default_factory=VehicleConfig)
   environment_config: EnvironmentConfig = field(default_factory=EnvironmentConfig)
   wrapper_params: WrapperParams = field(default_factory=WrapperParams)
-  
+
+
+def applyFlightstackTrajectoryOverride(mission_config: MissionConfig) -> None:
+  """
+  Mirror the flightstack's trajectory selection (params/config/config.json,
+  field "user_defined_trajectory_file") into the simulator's MissionConfig,
+  so both sides fly the same reference trajectory in SIL mode.
+  """
+  if not FLIGHTSTACK_CONFIG_PATH.is_file():
+    raise FileNotFoundError(
+      f"SIL mode requires the flightstack config to be mounted at {FLIGHTSTACK_CONFIG_PATH} "
+      "(see docker-compose.yml)."
+    )
+
+  with open(FLIGHTSTACK_CONFIG_PATH) as f:
+    flightstack_config = json.load(f)
+
+  trajectory_file = flightstack_config.get("user_defined_trajectory_file")
+  if trajectory_file:
+    mission_config.trajectory_type = "piecewise_polynomial_trajectory"
+    mission_config.trajectory_data_path = trajectory_file
+
