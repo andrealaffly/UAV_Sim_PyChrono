@@ -3,6 +3,7 @@ import json
 import time
 import sys
 import platform
+import resource
 import datetime
 from pathlib import Path
 import numpy as np
@@ -847,6 +848,7 @@ class Simulation:
     self.visualization.setup()
     start_sim_time = time.time() # Time acquired in order to measure the execution time of the simulation
     loop_start_wall = time.perf_counter() # Monotonic clock used for the MIL/SIL/HIL wall-clock comparison
+    loop_start_cpu = time.process_time()  # CPU time of this process (all threads) for the computational cost comparison
     number_of_steps = 0
 
     try:
@@ -859,21 +861,30 @@ class Simulation:
         number_of_steps += 1
     finally:
       # Written even if the loop is interrupted, so partial runs can be identified and discarded
-      self.writeTimingReport(loop_start_wall, time.perf_counter(), number_of_steps)
+      self.writeTimingReport(loop_start_wall, time.perf_counter(),
+                             loop_start_cpu, time.process_time(),
+                             number_of_steps)
 
-  def writeTimingReport(self, loop_start_wall: float, loop_end_wall: float, number_of_steps: int):
+  def writeTimingReport(self, loop_start_wall: float, loop_end_wall: float,
+                        loop_start_cpu: float, loop_end_cpu: float, number_of_steps: int):
     """
-    Write the wall-clock cost of the simulation loop to logs/timing/timing_<timestamp>.json.
+    Write the wall-clock and CPU cost of the simulation loop to logs/timing/timing_<timestamp>.json.
 
     Only the loop itself is measured, so that MIL, SIL and HIL runs can be compared
     without including container startup, ROS 2 discovery or controller build time.
+    CPU time and peak memory cover this simulator process only, not the flightstack.
     """
     loop_wall_s = loop_end_wall - loop_start_wall
+    loop_cpu_s = loop_end_cpu - loop_start_cpu
+    peak_rss_mb = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024.0 # ru_maxrss is in kB on Linux
     sim_time_reached = self.m_sys.GetChTime()
     sim_duration = self.mission_config.simulation_duration_seconds
 
     timing_report = {
       "loop_wall_s":              loop_wall_s,
+      "loop_cpu_s":               loop_cpu_s,
+      "cpu_utilization":          loop_cpu_s / loop_wall_s if loop_wall_s > 0 else 0.0,
+      "peak_rss_mb":              peak_rss_mb,
       "sim_time_reached_s":       sim_time_reached,
       "sim_duration_requested_s": sim_duration,
       "real_time_factor":         sim_time_reached / loop_wall_s if loop_wall_s > 0 else 0.0,
@@ -899,6 +910,9 @@ class Simulation:
     print(f"[INFO] Loop wall-clock time: {loop_wall_s:.3f} s "
           f"(RTF = {timing_report['real_time_factor']:.3f}, "
           f"{timing_report['mean_step_wall_ms']:.3f} ms/step)")
+    print(f"[INFO] Loop CPU time: {loop_cpu_s:.3f} s "
+          f"(utilization = {timing_report['cpu_utilization']:.2f}, "
+          f"peak memory = {peak_rss_mb:.1f} MB)")
 
   def stepSimulation(self, start_sim_time: float):
     self.m_sys.DoStepDynamics(self.mission_config.timestep)
