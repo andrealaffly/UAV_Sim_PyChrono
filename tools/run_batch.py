@@ -35,6 +35,8 @@ FS_PROCESS   = "flightstack/lib/flightstack/flightstack"
 FS_LOG       = "/tmp/flightstack_batch.log"
 FS_READY_MSG = "advertising /sil/compute_control"
 
+ODROID_ROS_SETUP = "/opt/ros/galactic/setup.bash"
+
 def parse_args():
   parser = argparse.ArgumentParser(description="Run a batch of MIL/SIL/HIL simulations.")
   parser.add_argument("--mode", required=True, choices=["MIL", "SIL", "HIL"])
@@ -53,9 +55,9 @@ def run(cmd: list, check: bool = False) -> int:
     sys.exit(f"[ERROR] Command failed with code {result.returncode}: {' '.join(cmd)}")
   return result.returncode
 
-def ssh(target: str, remote_cmd: str) -> subprocess.CompletedProcess:
-  return subprocess.run(["ssh", "-o", "BatchMode=yes", target, remote_cmd],
-                        capture_output=True, text=True)
+def ssh(target: str, remote_cmd: str, timeout_s: float = 60.0) -> subprocess.CompletedProcess:
+  return subprocess.run(["ssh", "-n", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", target, remote_cmd],
+                        capture_output=True, text=True, timeout=timeout_s)
 
 def newest_timing_after(start_epoch: float):
   """Return (path, report) of the newest timing JSON written after start_epoch, or (None, None)."""
@@ -99,20 +101,24 @@ def run_sil(args) -> int:
 def start_odroid_flightstack(target: str, timeout_s: float = 90.0):
   stop_odroid_flightstack(target)
   remote_cmd = (
-    f"cd ~/hil_ws && nohup bash -ic '"
+    f"cd ~/hil_ws && setsid nohup bash -c '"
+    f"source {ODROID_ROS_SETUP}; "
     f"export ROS_DOMAIN_ID=42 RMW_IMPLEMENTATION=rmw_fastrtps_cpp; "
     f"source install/setup.bash; exec ros2 run flightstack flightstack"
     f"' > {FS_LOG} 2>&1 < /dev/null & echo started"
   )
-  result = ssh(target, remote_cmd)
-  if result.returncode != 0:
-    sys.exit(f"[ERROR] Could not start flightstack on {target}: {result.stderr.strip()}")
+  try:
+    result = ssh(target, remote_cmd, timeout_s=20.0)
+    if result.returncode != 0:
+      sys.exit(f"[ERROR] Could not start flightstack on {target}: {result.stderr.strip()}")
+  except subprocess.TimeoutExpired:
+    print("[WARNING] ssh did not return after starting the flightstack; checking its log instead")
 
   deadline = time.time() + timeout_s
   while time.time() < deadline:
     if ssh(target, f"grep -q '{FS_READY_MSG}' {FS_LOG}").returncode == 0:
       print(f"[INFO] Flightstack ready on {target}")
-      time.sleep(3.0)
+      time.sleep(30.0)
       return
     time.sleep(2.0)
   log_tail = ssh(target, f"tail -n 20 {FS_LOG}").stdout
