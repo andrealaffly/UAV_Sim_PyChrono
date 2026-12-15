@@ -3,7 +3,10 @@ import json
 import time
 import sys
 import platform
-import resource
+try:
+    import resource
+except ImportError:
+    print("resource module only available for linux.")
 import datetime
 from pathlib import Path
 import numpy as np

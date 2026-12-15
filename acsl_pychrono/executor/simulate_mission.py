@@ -10,7 +10,10 @@ from acsl_pychrono.ga_tuner.integration.controller_factory import instantiateCon
 
 
 # - Isolate SIL Modifications ----------------------------------------
-import rclpy
+try:
+    import rclpy
+except ImportError:
+    print("rclpy module only available for SIL HIL.")
 import os
 # - Isolate SIL Modifications ----------------------------------------
 
